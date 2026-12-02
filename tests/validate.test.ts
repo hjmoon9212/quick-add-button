@@ -106,5 +106,12 @@ eq(normalizeHeadings(undefined, "", 0), [], "배열도 단일 헤딩도 없으�
 	eq(validateRule(r, [], -1), [], "단계가 다르면 다른 헤딩");
 }
 
+// ── 0.19 캡처 폴더 ──
+{
+	eq(normalizeSettings({ rules: [] }).settings.captureFolder, "0. Note/0. Inbox/캡처", "칸이 없던 설정 = 기본 폴더");
+	eq(normalizeSettings({ rules: [], captureFolder: "" }).settings.captureFolder, "", "비운 것은 끔으로 남는다");
+	eq(normalizeSettings({ rules: [], captureFolder: " /a/b/ " }).settings.captureFolder, "a/b", "앞뒤 공백·/ 정리");
+}
+
 console.log(`validate: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

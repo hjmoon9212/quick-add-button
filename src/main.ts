@@ -12,9 +12,12 @@ import { openForm, renderBlock } from "./block/render";
 import { RulePickerModal } from "./ui/RulePickerModal";
 import { ConfirmModal } from "./ui/ConfirmModal";
 import { parseRules, withExtension, wrapRules } from "./core/rulesFile";
+import { CaptureProcessor } from "./capture/CaptureProcessor";
 
 export default class QuickAddButtonPlugin extends Plugin {
 	settings!: QuickAddButtonSettings;
+	/** 아이폰 캡처 파일 → 규칙대로 넣기 (0.19) */
+	capture!: CaptureProcessor;
 
 	/** 화면에 살아 있는 코드블록들의 재렌더 콜백. */
 	private live = new Set<() => void>();
@@ -67,6 +70,15 @@ export default class QuickAddButtonPlugin extends Plugin {
 		// 시작 직후에는 볼트 색인이 아직 없어 getAbstractFileByPath 가 null 을 준다.
 		// 그때 규칙 파일을 읽으려 하면 조용히 실패하고 data.json 사본이 남는다.
 		this.app.workspace.onLayoutReady(() => void this.syncRulesFile());
+
+		// 캡처는 규칙을 다 읽은 뒤, 그리고 동기화가 정착한 뒤에야 처리한다(CaptureProcessor).
+		this.capture = new CaptureProcessor(this.app, this);
+		this.app.workspace.onLayoutReady(() => this.capture.start());
+		this.addCommand({
+			id: "process-captures",
+			name: "캡처 지금 처리",
+			callback: () => void this.capture.runNow(),
+		});
 	}
 
 	onunload(): void {

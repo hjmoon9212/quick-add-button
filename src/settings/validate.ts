@@ -1,5 +1,6 @@
 import {
 	canonicalGcal,
+	DEFAULT_CAPTURE_FOLDER,
 	DEFAULT_SETTINGS,
 	DEFAULT_TASK_DEFAULTS,
 	HeadingRef,
@@ -42,6 +43,13 @@ export function normalizeSettings(raw: unknown): {
 		version: 11,
 		rules: [],
 		rulesFile: str((src as { rulesFile?: unknown }).rulesFile, "").trim().replace(/^\/+/, ""),
+		// 0.19: 캡처 폴더. 칸이 아예 없던 설정은 기본값, 사용자가 비운 것("")은 끔.
+		captureFolder: str(
+			(src as { captureFolder?: unknown }).captureFolder,
+			DEFAULT_CAPTURE_FOLDER
+		)
+			.trim()
+			.replace(/^\/+|\/+$/g, ""),
 	};
 
 	const rawRules = Array.isArray(src.rules) ? src.rules : DEFAULT_SETTINGS.rules;

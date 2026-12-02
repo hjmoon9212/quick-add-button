@@ -58,7 +58,44 @@ export class QuickAddButtonSettingTab extends PluginSettingTab {
 		);
 
 		this.renderRulesFile(containerEl);
+		this.renderCapture(containerEl);
 		this.renderPortability(containerEl);
+	}
+
+	/**
+	 * 아이폰 캡처. 단축어가 Obsidian 을 열지 않고 이 폴더에 새 파일을 저장하면,
+	 * 어느 기기든 Obsidian 이 켜지고 동기화가 정착한 뒤 규칙대로 넣고 지운다.
+	 */
+	private renderCapture(root: HTMLElement): void {
+		new Setting(root).setName("캡처").setHeading();
+
+		new Setting(root)
+			.setName("캡처 폴더")
+			.setDesc(
+				"이 폴더의 .md 파일(이름이 _ 로 시작하는 것 제외)을 frontmatter 의 rule · text 등으로 " +
+					"그 버튼처럼 넣고 휴지통으로 보냅니다. 비우면 캡처를 처리하지 않습니다."
+			)
+			.addText((t) => {
+				t.setPlaceholder("예: 0. Note/0. Inbox/캡처").setValue(this.plugin.settings.captureFolder);
+				t.inputEl.onblur = async () => {
+					const next = t.getValue().trim().replace(/^\/+|\/+$/g, "");
+					if (next === this.plugin.settings.captureFolder) return;
+					this.plugin.settings.captureFolder = next;
+					await this.plugin.saveSettings();
+				};
+			});
+
+		new Setting(root)
+			.setName("이 기기에서 처리")
+			.setDesc("기기마다 따로 정합니다. 끄면 이 기기는 캡처 파일을 건드리지 않습니다.")
+			.addToggle((t) =>
+				t
+					.setValue(this.plugin.capture.enabledHere())
+					.onChange((on) => this.plugin.capture.setEnabledHere(on))
+			)
+			.addButton((b) =>
+				b.setButtonText("지금 처리").onClick(() => void this.plugin.capture.runNow())
+			);
 	}
 
 	/**

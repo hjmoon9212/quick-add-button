@@ -4,6 +4,7 @@ import { appendTask, headingLabel, revealInserted, targetLabel } from "../core/a
 import { resolveTargetFile } from "../core/resolveFile";
 import { addDays, resolveDateToken, todayISO } from "../core/dates";
 import { newTaskId } from "../core/taskId";
+import { buildTaskLine } from "../core/buildTaskLine";
 
 const PRIORITIES: [string, string][] = [
 	["우선순위 없음", ""],
@@ -203,22 +204,17 @@ export class TaskFormModal extends Modal {
 	}
 
 	private buildLine(id: string): string {
-		// 태그 → gcal 라우팅 → 내용 순. tasks-gcal-sync 가 제목에서 #gcal/… 를 떼므로
-		// 이벤트 제목은 내용만 남는다.
-		const gcal = this.gcalSel?.value ? `${this.gcalSel.value} ` : "";
-		const parts = [
-			`- [ ] ${this.tagSel.value} ${gcal}${this.title.value.trim() || "내용"}`,
-		];
-		// ⏰ 는 반드시 첫 필드 이모지 앞. 줄 끝에 두면 Tasks 가 뒤에서부터 벗기다
-		// 멈춰 📅🛫 까지 설명으로 삼킨다(tasks-gcal-sync TaskLine.setTime 참고).
-		const time = this.timeValue();
-		if (time) parts.push(`⏰ ${time}`);
-		if (this.prioSel.value) parts.push(this.prioSel.value);
-		if (this.idChk.checked) parts.push(`🆔 ${id}`);
-		if (this.createdChk.checked) parts.push(`➕ ${todayISO()}`);
-		if (this.startIn.value) parts.push(`🛫 ${this.startIn.value}`);
-		if (this.dueIn.value) parts.push(`📅 ${this.dueIn.value}`);
-		return parts.join(" ");
+		return buildTaskLine({
+			tag: this.tagSel.value,
+			gcal: this.gcalSel?.value ?? "",
+			text: this.title.value,
+			time: this.timeValue(),
+			priority: this.prioSel.value,
+			id: this.idChk.checked ? id : "",
+			created: this.createdChk.checked ? todayISO() : "",
+			start: this.startIn.value,
+			due: this.dueIn.value,
+		});
 	}
 
 	/** "HH:MM" | "HH:MM-HH:MM" | "" — 시작이 비면 끝이 있어도 "" */

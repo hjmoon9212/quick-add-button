@@ -99,7 +99,15 @@ export interface QuickAddButtonSettings {
 	 * 경로는 기기마다 같아야 의미가 있으므로 규칙 파일 자체에도 함께 적어 둔다.
 	 */
 	rulesFile: string;
+	/**
+	 * 캡처 파일 폴더. 아이폰 단축어가 Obsidian 을 열지 않고 여기에 새 파일을 저장하면,
+	 * 아무 기기에서나 Obsidian 이 켜지고 동기화가 끝난 뒤 규칙대로 넣고 지운다.
+	 * 비우면 캡처 처리를 안 한다. 기기별 켜기/끄기는 localStorage(→ capture/CaptureProcessor).
+	 */
+	captureFolder: string;
 }
+
+export const DEFAULT_CAPTURE_FOLDER = "0. Note/0. Inbox/캡처";
 
 export const DEFAULT_TASK_DEFAULTS: TaskDefaults = {
 	due: "today",
@@ -114,6 +122,7 @@ export const DEFAULT_TASK_DEFAULTS: TaskDefaults = {
 export const DEFAULT_SETTINGS: QuickAddButtonSettings = {
 	version: 11,
 	rulesFile: "",
+	captureFolder: DEFAULT_CAPTURE_FOLDER,
 	rules: [
 		{
 			name: "TempTask",
