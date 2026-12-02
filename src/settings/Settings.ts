@@ -138,14 +138,20 @@ export const DEFAULT_SETTINGS: QuickAddButtonSettings = {
  */
 export const DEFAULT_RULE_TAGS = [
 	"#task",
-	"#task/Deploy",
-	"#task/Hold",
-	"#task/found",
-	"#task/Issue",
-	"#task/Test",
-	"#task/Doc",
+	// 단계: 분석 → 설계 → 구현 → 테스트 → 운영 반영
 	"#task/Analysis",
-	"#task/Q",
+	"#task/Spec",
+	"#task/Develop",
+	"#task/Test",
+	"#task/Deploy",
+	// 성격
+	"#task/Confirm",
+	"#task/Issue",
+	"#task/Found",
+	"#task/Doc",
+	// 보류 · 임시
+	"#task/Hold",
+	"#task/Check",
 ];
 
 /** 새 규칙의 초기값. */
