@@ -154,6 +154,7 @@ export const DEFAULT_RULE_TAGS = [
 	"#task/Test",
 	"#task/Deploy",
 	// 성격
+	"#task/Q",
 	"#task/Confirm",
 	"#task/Issue",
 	"#task/Found",
