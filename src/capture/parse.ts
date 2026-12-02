@@ -21,7 +21,7 @@ import { addDays } from "../core/dates";
 export type CaptureFields = Record<string, string>;
 
 export function parseCapture(text: string): CaptureFields | null {
-	const lines = text.replace(/^﻿/, "").split(/\r?\n/);
+	const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
 	if (lines[0]?.trim() !== "---") return null;
 	const out: CaptureFields = {};
 	for (let i = 1; i < lines.length; i++) {
@@ -47,10 +47,13 @@ function unquote(v: string): string {
 export interface ResolvedCapture {
 	rule: RuleDef;
 	target: HeadingRef;
+	/** 헤딩 바로 밑(true) / 목록 끝(false) */
+	atTop: boolean;
 	parts: Omit<TaskLineParts, "id">;
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const NO = new Set(["no", "false", "off", "0", "none"]);
 const TIME = /^\d{1,2}:\d{2}(-\d{1,2}:\d{2})?$/;
 
 /**
@@ -76,8 +79,11 @@ export function resolveCapture(
 	if (!text) return "text 칸이 비어 있습니다";
 
 	const want = (f.heading ?? "").trim().replace(/^#+\s*/, "");
+	const lv = Number((f.level ?? "").trim());
+	const level = Number.isInteger(lv) && lv >= 0 && lv <= 6 && (f.level ?? "").trim() ? lv : null;
 	const target = want
-		? rule.headings.find((h) => h.heading === want) ?? { heading: want, level: 0 }
+		? rule.headings.find((h) => h.heading === want && (level === null || h.level === level)) ??
+			{ heading: want, level: level ?? 0 }
 		: rule.headings[0];
 	if (!target) return `넣을 헤딩이 없습니다: ${name}`;
 
@@ -98,16 +104,19 @@ export function resolveCapture(
 	if (due === null) return `due 형식이 틀렸습니다: ${f.due}`;
 	if (start === null) return `start 형식이 틀렸습니다: ${f.start}`;
 
+	const pos = (f.position ?? "").trim().toLowerCase();
+	const created = (f.created ?? "").trim().toLowerCase();
 	return {
 		rule,
 		target,
+		atTop: pos ? pos === "top" : d.position === "top",
 		parts: {
 			tag,
 			gcal,
 			text,
 			time,
 			priority: f.priority !== undefined && f.priority.trim() ? f.priority.trim() : d.priority,
-			created: d.created ? base : "",
+			created: created ? (NO.has(created) ? "" : base) : d.created ? base : "",
 			start,
 			due,
 		},
@@ -171,4 +180,24 @@ export function captureId(fileName: string): string {
 		else b = Math.floor(b / 62);
 	}
 	return id;
+}
+
+/** 캡처 파일 본문. 빈 값은 적지 않는다(= 규칙 기본값) — 날짜를 비우려면 "none" 을 넣는다. */
+export function serializeCapture(f: CaptureFields): string {
+	const lines = ["---"];
+	for (const [k, v] of Object.entries(f)) {
+		const val = (v ?? "").replace(/\r?\n/g, " ").trim();
+		if (val) lines.push(`${k}: ${val}`);
+	}
+	lines.push("---", "");
+	return lines.join("\n");
+}
+
+/** 캡처 파일 이름(확장자 없음). 같은 초에 연달아 넣어도 겹치지 않게 밀리초까지. */
+export function captureFileName(now: Date): string {
+	const p = (n: number, w = 2) => String(n).padStart(w, "0");
+	return (
+		`캡처-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}` +
+		`-${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}-${p(now.getMilliseconds(), 3)}`
+	);
 }

@@ -1,11 +1,19 @@
-import { App, Notice, TAbstractFile, TFile } from "obsidian";
+import { App, Notice, Platform, TAbstractFile, TFile, normalizePath } from "obsidian";
 import type QuickAddButtonPlugin from "../main";
 import { appendTask } from "../core/appendTask";
 import { buildTaskLine } from "../core/buildTaskLine";
 import { todayISO } from "../core/dates";
 import { isDynamicTarget } from "../core/paths";
 import { collectTaskIds } from "../core/taskId";
-import { captureBaseDate, captureId, parseCapture, resolveCapture } from "./parse";
+import {
+	CaptureFields,
+	captureBaseDate,
+	captureFileName,
+	captureId,
+	parseCapture,
+	resolveCapture,
+	serializeCapture,
+} from "./parse";
 
 /** tasks-gcal-sync 가 run 끝마다 내는 이벤트(0.13.1~). 인자 `{ settled, trigger }`. */
 const RUN_DONE = "tasks-gcal-sync:run-done";
@@ -13,6 +21,12 @@ const GCAL_ID = "tasks-gcal-sync";
 
 /** 이 기기에서 캡처를 처리하지 않게 할 때 localStorage 에 "off". 기기마다 따로다. */
 const LS_KEY = "quick-add-button-capture";
+/**
+ * 이 기기에서는 버튼 폼이 노트 대신 **캡처 파일로 저장**하는가. "on" | "off" | 없음(= 기본).
+ * 기본은 아이폰만 켬 — 아이폰은 Obsidian 을 열자마자 넣는 일이 많아 Sync 가 덜 끝난 채
+ * 공유 노트에 쓰게 된다. 새 파일은 겹칠 대상이 없으니 기다릴 필요가 없다.
+ */
+const LS_SAVE = "quick-add-button-capture-save";
 
 /** 볼트 변경이 이만큼 잠잠해야 Sync 가 다 받았다고 본다 */
 const QUIET_MS = 30_000;
@@ -89,9 +103,38 @@ export class CaptureProcessor {
 		});
 	}
 
-	/** 이 기기에서 처리하는가. 기본 켬. */
+	/** 이 기기에서 처리하는가. 기본 켬. 캡처로 저장하는 기기는 처리하지 않는다. */
 	enabledHere(): boolean {
-		return this.app.loadLocalStorage?.(LS_KEY) !== "off";
+		return !this.saveModeHere() && this.app.loadLocalStorage?.(LS_KEY) !== "off";
+	}
+
+	/** 이 기기에서 버튼 폼이 캡처 파일로 저장하는가. */
+	saveModeHere(): boolean {
+		if (!this.folder()) return false;
+		const v = this.app.loadLocalStorage?.(LS_SAVE);
+		if (v === "on") return true;
+		if (v === "off") return false;
+		return Platform.isIosApp && Platform.isPhone;
+	}
+
+	setSaveModeHere(on: boolean): void {
+		this.app.saveLocalStorage?.(LS_SAVE, on ? "on" : "off");
+	}
+
+	/** 캡처 파일 하나를 만든다. 성공하면 파일 이름. */
+	async save(fields: CaptureFields): Promise<string | null> {
+		const folder = normalizePath(this.folder());
+		try {
+			if (!this.app.vault.getAbstractFileByPath(folder)) await this.app.vault.createFolder(folder);
+			let name = captureFileName(new Date());
+			while (this.app.vault.getAbstractFileByPath(`${folder}/${name}.md`)) name += "x";
+			await this.app.vault.create(`${folder}/${name}.md`, serializeCapture(fields));
+			return name;
+		} catch (e) {
+			console.error("[quick-add-button] 캡처 저장 실패", e);
+			new Notice(`⚠️ 캡처 저장 실패: ${e instanceof Error ? e.message : e}`);
+			return null;
+		}
 	}
 
 	setEnabledHere(on: boolean): void {
@@ -182,7 +225,7 @@ export class CaptureProcessor {
 						this.app,
 						r.rule,
 						line,
-						r.rule.defaults.position === "top",
+						r.atTop,
 						"",
 						r.target
 					);

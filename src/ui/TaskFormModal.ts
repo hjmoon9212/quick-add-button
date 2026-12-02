@@ -5,6 +5,8 @@ import { resolveTargetFile } from "../core/resolveFile";
 import { addDays, resolveDateToken, todayISO } from "../core/dates";
 import { newTaskId } from "../core/taskId";
 import { buildTaskLine } from "../core/buildTaskLine";
+import { isDynamicTarget } from "../core/paths";
+import type { CaptureProcessor } from "../capture/CaptureProcessor";
 
 const PRIORITIES: [string, string][] = [
 	["우선순위 없음", ""],
@@ -44,7 +46,9 @@ export class TaskFormModal extends Modal {
 		app: App,
 		private rule: RuleDef,
 		/** `@current` · 상대경로 · 링크 해석의 기준이 되는 노트 */
-		private sourcePath: string
+		private sourcePath: string,
+		/** 이 기기가 캡처 모드면 노트 대신 캡처 파일로 저장한다 */
+		private capture?: CaptureProcessor
 	) {
 		super(app);
 	}
@@ -63,6 +67,10 @@ export class TaskFormModal extends Modal {
 		const destText = dest.createEl("span", {
 			text: targetLabel(this.rule, file, this.rule.headings[0]),
 		});
+		// 캡처 모드면 지금 노트에 바로 들어가지 않는다는 걸 폼에서 알 수 있어야 한다.
+		if (this.capture?.saveModeHere() && !isDynamicTarget(this.rule.file)) {
+			dest.createEl("span", { cls: "qab-dest-warn", text: "📥 캡처로 저장 (다른 기기에서 넣음)" });
+		}
 		if (!file) {
 			dest.createEl("span", {
 				cls: "qab-dest-warn",
@@ -252,6 +260,33 @@ export class TaskFormModal extends Modal {
 		}
 		this.busy = true;
 		try {
+			// 캡처 모드(기본: 아이폰): 공유 노트에 쓰지 않고 새 파일로. 다른 기기가 동기화
+			// 정착 뒤 이 버튼 규칙대로 넣는다. 열린 노트 기준 버튼은 다른 기기에서 풀 수
+			// 없으므로 그대로 바로 넣는다.
+			if (this.capture?.saveModeHere() && !isDynamicTarget(this.rule.file)) {
+				const t = this.target();
+				const name = await this.capture.save({
+					rule: this.rule.name,
+					text,
+					tag: this.tagSel.value,
+					heading: t?.heading ?? "",
+					level: t ? String(t.level) : "",
+					due: this.dueIn.value || "none",
+					start: this.startIn.value || "none",
+					time: this.timeValue(),
+					priority: this.prioSel.value,
+					gcal: this.gcalSel?.value ?? "",
+					created: this.createdChk.checked ? "yes" : "no",
+					position: this.posSel.value,
+					date: todayISO(),
+				});
+				if (!name) return;
+				new Notice(`📥 캡처로 저장 → 다른 기기에서 ${targetLabel(this.rule, null, t)} 에 넣습니다`);
+				this.title.value = "";
+				this.refresh();
+				this.title.focus();
+				return;
+			}
 			const id = this.idChk.checked ? await newTaskId(this.app) : "";
 			const at = await appendTask(
 				this.app,

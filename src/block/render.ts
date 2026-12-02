@@ -59,7 +59,7 @@ export function openForm(
 	sourcePath?: string
 ): void {
 	const base = sourcePath ?? plugin.app.workspace.getActiveFile()?.path ?? "";
-	new TaskFormModal(plugin.app, rule, base).open();
+	new TaskFormModal(plugin.app, rule, base, plugin.capture).open();
 }
 
 function renderError(

@@ -86,8 +86,25 @@ export class QuickAddButtonSettingTab extends PluginSettingTab {
 			});
 
 		new Setting(root)
+			.setName("이 기기에서는 캡처로 저장")
+			.setDesc(
+				"기기마다 따로 정합니다(기본: 아이폰만 켬). 켜면 버튼 폼이 노트에 바로 쓰지 않고 " +
+					"캡처 폴더에 새 파일로 저장합니다 — 동기화를 기다리지 않아도 겹치지 않습니다. " +
+					"넣는 일은 다른 기기가 합니다. 열린 노트 기준(@current·상대경로) 버튼은 그대로 바로 넣습니다."
+			)
+			.addToggle((t) =>
+				t.setValue(this.plugin.capture.saveModeHere()).onChange((on) => {
+					this.plugin.capture.setSaveModeHere(on);
+					this.display();
+				})
+			);
+
+		new Setting(root)
 			.setName("이 기기에서 처리")
-			.setDesc("기기마다 따로 정합니다. 끄면 이 기기는 캡처 파일을 건드리지 않습니다.")
+			.setDesc(
+				"기기마다 따로 정합니다. 끄면 이 기기는 캡처 파일을 건드리지 않습니다. " +
+					"캡처로 저장하는 기기는 처리하지 않습니다."
+			)
 			.addToggle((t) =>
 				t
 					.setValue(this.plugin.capture.enabledHere())

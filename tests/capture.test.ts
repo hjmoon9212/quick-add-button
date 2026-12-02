@@ -3,8 +3,10 @@ import {
 	captureBaseDate,
 	captureDate,
 	captureId,
+	captureFileName,
 	parseCapture,
 	resolveCapture,
+	serializeCapture,
 } from "../src/capture/parse";
 import { DEFAULT_TASK_DEFAULTS, RuleDef } from "../src/settings/Settings";
 
@@ -131,6 +133,43 @@ eq(resolveCapture({ rule: "SMTask" }, RULES, BASE), "text 칸이 비어 있습�
 eq(resolveCapture({ rule: "SMTask", text: "x" }, [rule({ enabled: false })], BASE), "꺼진 버튼입니다: SMTask", "꺼진 버튼");
 eq(resolveCapture({ rule: "SMTask", text: "x", due: "내일" }, RULES, BASE), "due 형식이 틀렸습니다: 내일", "날짜 형식");
 eq(resolveCapture({ rule: "SMTask", text: "x", time: "9시" }, RULES, BASE), "time 형식이 틀렸습니다: 9시", "시각 형식");
+
+// ── 0.19.1 폼이 쓰는 캡처: 저장 → 읽기 왕복 ─────────────────────────
+{
+	const text = serializeCapture({
+		rule: "SMTask",
+		text: "여러\n줄",
+		tag: "#task/Issue",
+		heading: "이슈",
+		level: "2",
+		due: "none",
+		start: "",
+		priority: "",
+		created: "no",
+		position: "top",
+		date: "2026-12-01",
+	});
+	eq(text.split("\n")[0], "---", "첫 줄 ---");
+	eq(text.includes("start:"), false, "빈 값은 적지 않는다");
+	const f = parseCapture(text)!;
+	eq(f.text, "여러 줄", "줄바꿈은 한 줄로");
+	const r = resolveCapture(f, RULES, "2026-12-01");
+	eq(
+		typeof r === "string" ? r : [r.target, r.atTop, r.parts.due, r.parts.created, r.parts.tag],
+		[{ heading: "이슈", level: 2 }, true, "", "", "#task/Issue"],
+		"헤딩+단계 · 맨 위 · none → 날짜 없음 · created no → ➕ 없음"
+	);
+	const r2 = resolveCapture({ rule: "SMTask", text: "x" }, RULES, "2026-12-01");
+	eq(typeof r2 === "string" ? r2 : r2.atTop, false, "position 없으면 규칙 기본(end)");
+	const r3 = resolveCapture({ rule: "SMTask", text: "x", heading: "이슈", level: "3" }, RULES, "2026-12-01");
+	eq(typeof r3 === "string" ? r3 : r3.target, { heading: "이슈", level: 3 }, "단계가 다르면 규칙 밖 헤딩으로");
+	eq(
+		captureFileName(new Date(2026, 0, 5, 7, 8, 9, 45)),
+		"캡처-20260105-070809-045",
+		"파일 이름 밀리초까지"
+	);
+	eq(captureBaseDate({}, "캡처-20260105-070809-045"), "2026-01-05", "새 이름에서도 날짜");
+}
 
 console.log(`${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
