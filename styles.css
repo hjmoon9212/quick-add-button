@@ -74,7 +74,14 @@
   opacity: 0.5;
 }
 
+/* 안내는 목적지 옆에 반반으로 끼우지 않고 아랫줄에 전체 폭으로 둔다 (모바일에서 둘 다 잘려 보였다) */
+.qab-dest {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
 .qab-dest .qab-dest-warn {
+  flex-basis: 100%;
   color: var(--text-error);
 }
 
